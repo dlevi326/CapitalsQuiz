@@ -6,11 +6,13 @@
 //
 
 import Foundation
+import Observation
 
 @MainActor
-class QuizManager: ObservableObject {
-    @Published var currentSession: QuizSession?
-    @Published var showingResults = false
+@Observable
+class QuizManager {
+    var currentSession: QuizSession?
+    var showingResults = false
     
     let statsManager: StatsManager
     let quizType: QuizType
@@ -46,10 +48,10 @@ class QuizManager: ObservableObject {
     
     func submitAnswer(_ answer: String) {
         guard var session = currentSession else { return }
-        guard let question = session.currentQuestion else { return }
-        
-        let isCorrect = session.submitAnswer(answer)
-        
+        guard session.currentQuestion != nil else { return }
+
+        _ = session.submitAnswer(answer)
+
         currentSession = session
         
         if session.isComplete && !session.quitEarly {
@@ -129,7 +131,7 @@ class QuizManager: ObservableObject {
     
     private func createQuestion(for country: Country, from availableCountries: [Country]) -> QuizQuestion {
         // Get 3 random wrong answers from the available country pool
-        var wrongCapitals = availableCountries
+        let wrongCapitals = availableCountries
             .filter { $0.capital != country.capital }
             .map { $0.capital }
             .shuffled()

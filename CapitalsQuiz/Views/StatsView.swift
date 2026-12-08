@@ -8,7 +8,7 @@
 import SwiftUI
 
 struct StatsView: View {
-    @ObservedObject var statsManager: StatsManager
+    let statsManager: StatsManager
     @Environment(\.dismiss) var dismiss
     @State private var selectedTab = 0
     @State private var selectedQuizType: QuizType = .countryCapitals
@@ -79,7 +79,7 @@ struct StatsView: View {
 }
 
 struct OverviewTab: View {
-    @ObservedObject var statsManager: StatsManager
+    let statsManager: StatsManager
     let quizType: QuizType
     @State private var selectedContinent: Continent? = nil
     
@@ -220,7 +220,7 @@ struct OverviewTab: View {
 }
 
 struct CountriesTab: View {
-    @ObservedObject var statsManager: StatsManager
+    let statsManager: StatsManager
     let quizType: QuizType
     @State private var searchText = ""
     @State private var sortOrder = SortOrder.accuracy
@@ -416,7 +416,7 @@ struct ModernCountryStatsRow: View {
 }
 
 struct HistoryTab: View {
-    @ObservedObject var statsManager: StatsManager
+    let statsManager: StatsManager
     let quizType: QuizType
     @State private var emptyStateScale: CGFloat = 0.8
     

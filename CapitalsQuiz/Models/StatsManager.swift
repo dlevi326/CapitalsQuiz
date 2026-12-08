@@ -6,14 +6,16 @@
 //
 
 import Foundation
+import Observation
 
 @MainActor
-class StatsManager: ObservableObject {
-    @Published private(set) var stats: [QuizType: QuizTypeStats] = [:]
-    
+@Observable
+class StatsManager {
+    private(set) var stats: [QuizType: QuizTypeStats] = [:]
+
     // Legacy properties for backward compatibility during migration
-    @Published private(set) var countryStats: [String: CountryStats] = [:]
-    @Published private(set) var continentStats: [String: ContinentStats] = [:]
+    private(set) var countryStats: [String: CountryStats] = [:]
+    private(set) var continentStats: [String: ContinentStats] = [:]
     
     private let userDefaults = UserDefaults.standard
     private let statsKeyV2 = "quizTypeStats_v2"

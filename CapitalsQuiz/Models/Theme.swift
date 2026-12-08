@@ -181,7 +181,7 @@ extension View {
     func cardStyle() -> some View {
         self
             .background(.ultraThinMaterial)
-            .cornerRadius(Theme.CornerRadius.lg)
+            .clipShape(.rect(cornerRadius: Theme.CornerRadius.lg))
             .shadow(
                 color: Theme.Shadow.md.color,
                 radius: Theme.Shadow.md.radius,
@@ -198,7 +198,7 @@ extension View {
                     Color.clear.background(.ultraThinMaterial)
                 }
             )
-            .cornerRadius(Theme.CornerRadius.lg)
+            .clipShape(.rect(cornerRadius: Theme.CornerRadius.lg))
             .shadow(
                 color: Theme.Shadow.md.color,
                 radius: Theme.Shadow.md.radius,
@@ -214,7 +214,7 @@ extension View {
             .padding()
             .frame(maxWidth: .infinity)
             .background(Theme.Gradients.primary)
-            .cornerRadius(Theme.CornerRadius.md)
+            .clipShape(.rect(cornerRadius: Theme.CornerRadius.md))
             .shadow(
                 color: Theme.Colors.primaryBlue.opacity(0.3),
                 radius: Theme.Shadow.colored.radius,
@@ -230,7 +230,7 @@ extension View {
             .padding()
             .frame(maxWidth: .infinity)
             .background(Theme.Gradients.success)
-            .cornerRadius(Theme.CornerRadius.md)
+            .clipShape(.rect(cornerRadius: Theme.CornerRadius.md))
             .shadow(
                 color: Theme.Colors.successGreen.opacity(0.3),
                 radius: Theme.Shadow.colored.radius,

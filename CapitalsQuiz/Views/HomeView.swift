@@ -8,8 +8,8 @@
 import SwiftUI
 
 struct HomeView: View {
-    @ObservedObject var quizManager: QuizManager
-    @ObservedObject var statsManager: StatsManager
+    let quizManager: QuizManager
+    let statsManager: StatsManager
     let quizType: QuizType
     @State private var showingStats = false
     @State private var showingResetAlert = false
@@ -148,7 +148,8 @@ struct HomeView: View {
                                 withAnimation(Theme.Animation.bouncy) {
                                     buttonPressed = nil
                                 }
-                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                                Task {
+                                    try? await Task.sleep(for: .seconds(0.1))
                                     quizManager.startQuiz(questionCount: questionCount, continent: selectedContinent)
                                 }
                             } label: {
@@ -161,7 +162,7 @@ struct HomeView: View {
                                 .frame(maxWidth: .infinity)
                                 .padding(Theme.Spacing.lg)
                                 .background(Theme.Gradients.primary)
-                                .cornerRadius(Theme.CornerRadius.md)
+                                .clipShape(.rect(cornerRadius: Theme.CornerRadius.md))
                                 .shadow(
                                     color: Theme.Colors.primaryBlue.opacity(0.4),
                                     radius: Theme.Shadow.colored.radius,
@@ -273,48 +274,7 @@ struct StatCard: View {
         .frame(maxWidth: .infinity)
         .padding()
         .background(.ultraThinMaterial)
-        .cornerRadius(Theme.CornerRadius.md)
-    }
-}
-
-struct FloatingParticlesView: View {
-    @State private var animate = false
-    
-    var body: some View {
-        TimelineView(.animation) { timeline in
-            Canvas { context, size in
-                let now = timeline.date.timeIntervalSinceReferenceDate
-                
-                for i in 0..<15 {
-                    let x = (sin(now * 0.5 + Double(i)) * 0.5 + 0.5) * size.width
-                    let y = (cos(now * 0.3 + Double(i) * 0.5) * 0.5 + 0.5) * size.height
-                    let radius = 3.0 + sin(now * 0.7 + Double(i)) * 2
-                    
-                    let opacity = 0.2 + sin(now * 0.4 + Double(i)) * 0.1
-                    
-                    context.opacity = opacity
-                    context.fill(
-                        Path(ellipseIn: CGRect(x: x - radius, y: y - radius, width: radius * 2, height: radius * 2)),
-                        with: .color(i % 3 == 0 ? Theme.Colors.primaryBlue : i % 3 == 1 ? Theme.Colors.primaryPurple : Theme.Colors.accentTeal)
-                    )
-                }
-            }
-        }
-    }
-}
-
-struct StatRow: View {
-    let label: String
-    let value: String
-    
-    var body: some View {
-        HStack {
-            Text(label)
-                .foregroundStyle(.secondary)
-            Spacer()
-            Text(value)
-                .fontWeight(.semibold)
-        }
+        .clipShape(.rect(cornerRadius: Theme.CornerRadius.md))
     }
 }
 

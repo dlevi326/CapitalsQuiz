@@ -8,17 +8,17 @@
 import SwiftUI
 
 struct ContentView: View {
-    @StateObject private var statsManager = StatsManager()
-    @StateObject private var countryCapitalsQuizManager: QuizManager
-    @StateObject private var usStatesQuizManager: QuizManager
-    @StateObject private var flagsQuizManager: QuizManager
-    
+    @State private var statsManager: StatsManager
+    @State private var countryCapitalsQuizManager: QuizManager
+    @State private var usStatesQuizManager: QuizManager
+    @State private var flagsQuizManager: QuizManager
+
     init() {
         let stats = StatsManager()
-        _statsManager = StateObject(wrappedValue: stats)
-        _countryCapitalsQuizManager = StateObject(wrappedValue: QuizManager(statsManager: stats, quizType: .countryCapitals))
-        _usStatesQuizManager = StateObject(wrappedValue: QuizManager(statsManager: stats, quizType: .usStateCapitals))
-        _flagsQuizManager = StateObject(wrappedValue: QuizManager(statsManager: stats, quizType: .countryFlags))
+        _statsManager = State(initialValue: stats)
+        _countryCapitalsQuizManager = State(initialValue: QuizManager(statsManager: stats, quizType: .countryCapitals))
+        _usStatesQuizManager = State(initialValue: QuizManager(statsManager: stats, quizType: .usStateCapitals))
+        _flagsQuizManager = State(initialValue: QuizManager(statsManager: stats, quizType: .countryFlags))
     }
     
     var body: some View {
@@ -66,13 +66,13 @@ struct ContentView: View {
 // Wrapper to handle quiz session state for each tab
 struct QuizTabWrapper: View {
     let quizType: QuizType
-    @ObservedObject var quizManager: QuizManager
-    @ObservedObject var statsManager: StatsManager
+    let quizManager: QuizManager
+    let statsManager: StatsManager
     
     var body: some View {
         Group {
             if quizType.isImplemented {
-                if let session = quizManager.currentSession, !quizManager.showingResults {
+                if quizManager.currentSession != nil, !quizManager.showingResults {
                     QuizView(quizManager: quizManager)
                         .transition(.asymmetric(
                             insertion: .scale.combined(with: .opacity),
