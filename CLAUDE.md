@@ -1,6 +1,6 @@
 # CapitalsQuiz
 
-A SwiftUI quiz app. Multiplatform (iOS 18.2+, macOS 15.2+, visionOS), Swift 5, Xcode file-system-synchronized groups. Bundle id `com.example.CapitalsQuiz`.
+A SwiftUI quiz app. Multiplatform (iOS 18.2+, macOS 15.2+, visionOS) — keep it compiling for macOS: avoid iOS-only modifiers (`navigationBarHidden`, `.navigationBarTrailing`, `.page` tab style, `UIColor`) or guard them with `#if !os(macOS)`, Swift 5, Xcode file-system-synchronized groups. Bundle id `com.example.CapitalsQuiz`.
 
 ## Layout
 
@@ -17,11 +17,11 @@ Use the **XcodeBuildMCP** tools, not raw `xcodebuild`. Set session defaults once
 
 ## Architecture
 
-MVVM with `ObservableObject` managers; views observe via `@Published`. All managers are `@MainActor`.
+MVVM with `@Observable` (Observation framework) managers held in `@State` by `ContentView` and passed to views as plain `let` properties. All managers are `@MainActor`.
 
 - **`StatsManager`** — single source of truth, created once in `ContentView.init` and injected into every `QuizManager`. Persists to `UserDefaults` under `quizTypeStats_v2`; older `countryStats`/`continentStats`/etc. keys exist only for one-time migration — don't write to them.
 - **`QuizManager`** — one instance **per `QuizType`** (three total), each sharing the same `StatsManager`. Owns `currentSession` + `showingResults`. Note: stats are committed only when a quiz completes naturally — `quitQuiz()` deliberately does **not** record stats.
-- **`QuizSession`** — value type (`struct`) holding questions/answers; reassigned back to `currentSession` after mutation so SwiftUI sees the change.
+- **`QuizSession`** — value type (`struct`) holding questions/answers; reassigned back to `currentSession` after mutation so observation sees the change.
 
 ### Screen state machine
 `ContentView` is a `TabView`; each quiz tab uses `QuizTabWrapper`, which switches between `HomeView` → `QuizView` → `ResultView` based on `currentSession`/`showingResults`. A fourth tab is `StatsView`. Transitions are animated off those two published flags.
