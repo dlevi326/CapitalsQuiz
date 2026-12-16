@@ -296,6 +296,7 @@ struct CountriesTab: View {
                                 .foregroundStyle(Theme.Colors.textSecondary)
                         }
                         .buttonStyle(.plain)
+                        .accessibilityLabel("Clear search")
                     }
                 }
                 .padding(Theme.Spacing.sm)

@@ -338,8 +338,10 @@ struct AnswerButton: View {
         .animation(Theme.Animation.bouncy, value: isCorrect)
         .animation(Theme.Animation.bouncy, value: isWrong)
         .animation(Theme.Animation.bouncy, value: isPressed)
-        .sensoryFeedback(.success, trigger: isCorrect)
-        .sensoryFeedback(.error, trigger: isWrong)
+        // isCorrect also marks the revealed answer after a wrong pick, so only the tapped
+        // button plays success. The closure ignores the flip back to false on Next.
+        .sensoryFeedback(.success, trigger: isCorrect && isSelected) { _, new in new }
+        .sensoryFeedback(.error, trigger: isWrong) { _, new in new }
         .sensoryFeedback(.impact(weight: .light), trigger: isPressed)
     }
 }
