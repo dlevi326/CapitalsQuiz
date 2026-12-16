@@ -95,15 +95,8 @@ class QuizManager {
     private func selectCountries(count: Int, from availableCountries: [Country]) -> [Country] {
         var selectedCountries: [Country] = []
         
-        // Get never-asked countries from available pool
-        let neverAsked = statsManager.getNeverAskedCountries().filter { country in
-            availableCountries.contains { $0.id == country.id }
-        }
-        
-        // Get weakest countries from available pool
-        let weakest = statsManager.getWeakestCountries(limit: count).filter { country in
-            availableCountries.contains { $0.id == country.id }
-        }
+        let neverAsked = statsManager.getNeverAskedCountries(from: availableCountries)
+        let weakest = statsManager.getWeakestCountries(from: availableCountries, limit: count)
         
         // Strategy: 
         // - 50% from weakest countries (if available)

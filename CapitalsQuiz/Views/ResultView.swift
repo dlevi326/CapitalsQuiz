@@ -96,12 +96,6 @@ struct ResultView: View {
             // Background gradient
             Theme.Gradients.backgroundTop.ignoresSafeArea()
 
-            // Confetti for perfect score
-            if showConfetti && isPerfect {
-                ConfettiView()
-                    .ignoresSafeArea()
-            }
-
             ScrollView {
                 VStack(spacing: Theme.Spacing.xl) {
                     // Animated Header
@@ -252,6 +246,11 @@ struct ResultView: View {
                     .padding(.bottom, Theme.Spacing.xl)
                 }
             }
+
+            if showConfetti && isPerfect {
+                ConfettiView()
+                    .ignoresSafeArea()
+            }
         }
     }
 
@@ -331,11 +330,12 @@ struct AnimatedResultCard: View {
 
 struct ConfettiView: View {
     @State private var confettiPieces: [ConfettiPiece] = []
+    @State private var startDate = Date()
 
     struct ConfettiPiece: Identifiable {
         let id = UUID()
         var x: CGFloat
-        var y: CGFloat
+        var delay: Double
         var rotation: Double
         var scale: CGFloat
         var color: Color
@@ -345,13 +345,13 @@ struct ConfettiView: View {
     var body: some View {
         TimelineView(.animation) { timeline in
             Canvas { context, size in
-                let now = timeline.date.timeIntervalSinceReferenceDate
+                let elapsed = timeline.date.timeIntervalSince(startDate)
 
                 for piece in confettiPieces {
-                    let progress = (now - piece.y) * 100
-                    let yPos = progress
+                    let progress = (elapsed - piece.delay) * 300
+                    let yPos = progress - 20
 
-                    if yPos < size.height + 50 {
+                    if progress > 0 && yPos < size.height + 50 {
                         context.opacity = piece.opacity
 
                         var transform = CGAffineTransform(translationX: piece.x * size.width, y: yPos)
@@ -365,7 +365,9 @@ struct ConfettiView: View {
                 }
             }
         }
+        .allowsHitTesting(false)
         .onAppear {
+            startDate = Date()
             generateConfetti()
         }
     }
@@ -384,7 +386,7 @@ struct ConfettiView: View {
         for _ in 0..<50 {
             let piece = ConfettiPiece(
                 x: CGFloat.random(in: 0...1),
-                y: CGFloat.random(in: 0...2),
+                delay: Double.random(in: 0...2),
                 rotation: Double.random(in: 0...360),
                 scale: CGFloat.random(in: 0.5...1.5),
                 color: colors.randomElement() ?? .blue,

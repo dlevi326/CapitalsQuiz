@@ -12,15 +12,11 @@ import Observation
 @Observable
 class StatsManager {
     private(set) var stats: [QuizType: QuizTypeStats] = [:]
-
-    // Legacy properties for backward compatibility during migration
-    private(set) var countryStats: [String: CountryStats] = [:]
-    private(set) var continentStats: [String: ContinentStats] = [:]
     
     private let userDefaults = UserDefaults.standard
     private let statsKeyV2 = "quizTypeStats_v2"
     
-    // Legacy keys
+    // Legacy keys: read once by migrateLegacyStats(), never written.
     private let statsKey = "countryStats"
     private let continentStatsKey = "continentStats"
     private let totalQuestionsKey = "totalQuestions"
@@ -91,24 +87,6 @@ class StatsManager {
         saveStats()
     }
     
-    // Legacy method for Country compatibility
-    func recordAnswer(for country: Country, isCorrect: Bool) {
-        recordAnswer(for: country, isCorrect: isCorrect, quizType: .countryCapitals, category: country.continent.rawValue)
-        
-        // Also update legacy stats for backward compatibility
-        var legacyStats = countryStats[country.name] ?? CountryStats(countryName: country.name)
-        legacyStats.timesAsked += 1
-        if isCorrect { legacyStats.timesCorrect += 1 }
-        legacyStats.lastAsked = Date()
-        countryStats[country.name] = legacyStats
-        
-        let continentKey = country.continent.rawValue
-        var cStats = continentStats[continentKey] ?? ContinentStats(continent: country.continent)
-        cStats.questionsAnswered += 1
-        if isCorrect { cStats.correctAnswers += 1 }
-        continentStats[continentKey] = cStats
-    }
-    
     func recordQuizSession(_ session: QuizSession, quizType: QuizType) {
         guard !session.quitEarly else { return }
         
@@ -134,34 +112,28 @@ class StatsManager {
         saveStats()
     }
     
-    // Legacy method for backward compatibility
-    func recordQuizSession(_ session: QuizSession) {
-        recordQuizSession(session, quizType: .countryCapitals)
-    }
-    
-    func getWeakestCountries(limit: Int = 10) -> [Country] {
-        guard let typeStats = stats[.countryCapitals] else { return [] }
-        
-        let sortedStats = typeStats.itemStats.values
-            .filter { $0.timesAsked > 0 }
-            .sorted { stat1, stat2 in
-                if stat1.accuracy != stat2.accuracy {
-                    return stat1.accuracy < stat2.accuracy
-                }
-                return stat1.timesAsked > stat2.timesAsked
-            }
-        
-        let weakItemIds = sortedStats.prefix(limit).map { $0.itemId }
-        return CountriesData.allCountries.filter { weakItemIds.contains($0.id) }
-    }
-    
-    func getNeverAskedCountries() -> [Country] {
-        guard let typeStats = stats[.countryCapitals] else {
-            return CountriesData.allCountries
+    /// Countries from `pool` the user has missed, worst accuracy first. Perfectly-answered
+    /// countries are excluded so a strong user isn't re-drilled on things they already know.
+    func getWeakestCountries(from pool: [Country], limit: Int) -> [Country] {
+        guard let itemStats = stats[.countryCapitals]?.itemStats else { return [] }
+
+        let missed = pool.filter { country in
+            guard let stat = itemStats[country.id] else { return false }
+            return stat.timesAsked > 0 && stat.accuracy < 1
         }
-        
-        let askedIds = Set(typeStats.itemStats.keys)
-        return CountriesData.allCountries.filter { !askedIds.contains($0.id) }
+        let sorted = missed.sorted { a, b in
+            let statA = itemStats[a.id]!, statB = itemStats[b.id]!
+            if statA.accuracy != statB.accuracy {
+                return statA.accuracy < statB.accuracy
+            }
+            return statA.timesAsked > statB.timesAsked
+        }
+        return Array(sorted.prefix(limit))
+    }
+
+    func getNeverAskedCountries(from pool: [Country]) -> [Country] {
+        let itemStats = stats[.countryCapitals]?.itemStats ?? [:]
+        return pool.filter { itemStats[$0.id] == nil }
     }
     
     func resetStats(for quizType: QuizType? = nil) {
@@ -169,8 +141,6 @@ class StatsManager {
             stats[quizType] = QuizTypeStats(quizType: quizType)
         } else {
             stats.removeAll()
-            countryStats.removeAll()
-            continentStats.removeAll()
         }
         saveStats()
     }
@@ -182,15 +152,18 @@ class StatsManager {
     }
     
     private func loadStats() {
-        // Try to load new format first
-        if let data = userDefaults.data(forKey: statsKeyV2),
-           let decoded = try? JSONDecoder().decode([QuizType: QuizTypeStats].self, from: data) {
-            stats = decoded
+        guard let data = userDefaults.data(forKey: statsKeyV2) else {
+            migrateLegacyStats()
             return
         }
-        
-        // Migrate from legacy format
-        migrateLegacyStats()
+
+        if let decoded = try? JSONDecoder().decode([QuizType: QuizTypeStats].self, from: data) {
+            stats = decoded
+        } else {
+            // Undecodable v2 data must not fall through to legacy migration, which would
+            // overwrite it on save. Keep a copy so it can be recovered by a later build.
+            userDefaults.set(data, forKey: statsKeyV2 + "_undecodable")
+        }
     }
     
     private func migrateLegacyStats() {
@@ -199,8 +172,6 @@ class StatsManager {
         // Migrate country stats
         if let data = userDefaults.data(forKey: statsKey),
            let decoded = try? JSONDecoder().decode([String: CountryStats].self, from: data) {
-            countryStats = decoded
-            
             for (_, countryStatData) in decoded {
                 let itemStat = ItemStats(
                     itemId: countryStatData.countryName,
@@ -217,8 +188,6 @@ class StatsManager {
         // Migrate continent stats
         if let data = userDefaults.data(forKey: continentStatsKey),
            let decoded = try? JSONDecoder().decode([String: ContinentStats].self, from: data) {
-            continentStats = decoded
-            
             for (key, continentStatData) in decoded {
                 var catStat = CategoryStats(categoryName: key)
                 catStat.questionsAnswered = continentStatData.questionsAnswered
@@ -250,7 +219,7 @@ class StatsManager {
 }
 
 struct QuizHistoryEntry: Codable, Identifiable {
-    let id = UUID()
+    var id = UUID()
     let date: Date
     let questionsCount: Int
     let correctCount: Int
