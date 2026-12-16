@@ -9,71 +9,69 @@ import SwiftUI
 
 struct StatsView: View {
     let statsManager: StatsManager
-    @Environment(\.dismiss) var dismiss
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.isPresented) private var isPresented
     @State private var selectedTab = 0
     @State private var selectedQuizType: QuizType = .countryCapitals
     
     var body: some View {
-        NavigationStack {
-            ZStack {
-                Theme.Gradients.backgroundTop.ignoresSafeArea()
+        ZStack {
+            Theme.Gradients.backgroundTop.ignoresSafeArea()
                 
-                VStack(spacing: 0) {
-                    // Header with gradient text
-                    HStack {
-                        VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-                            Text("Statistics")
-                                .font(Theme.Typography.largeTitle)
-                                .foregroundStyle(Theme.Gradients.primary)
-                            Text("Track your progress")
-                                .font(Theme.Typography.caption)
-                                .foregroundStyle(Theme.Colors.textSecondary)
-                        }
-                        Spacer()
+            VStack(spacing: 0) {
+                // Header with gradient text
+                HStack {
+                    VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+                        Text("Statistics")
+                            .font(Theme.Typography.largeTitle)
+                            .foregroundStyle(Theme.Gradients.primary)
+                        Text("Track your progress")
+                            .font(Theme.Typography.caption)
+                            .foregroundStyle(Theme.Colors.textSecondary)
+                    }
+                    Spacer()
+                    // Also shown as the root of the Stats tab, where there is nothing to dismiss.
+                    if isPresented {
                         Button("Done") {
                             dismiss()
                         }
                         .font(Theme.Typography.headline)
                         .foregroundStyle(Theme.Gradients.primary)
                     }
-                    .padding()
-                    
-                    // Quiz Type Picker
-                    Picker("Quiz Type", selection: $selectedQuizType.animation(Theme.Animation.smooth)) {
-                        ForEach(QuizType.allCases) { type in
-                            Text("\(type.emoji) \(type.tabLabel)")
-                                .tag(type)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .padding(.horizontal)
-                    .padding(.bottom, Theme.Spacing.xs)
-                    
-                    // Animated Tab Picker
-                    Picker("Stats View", selection: $selectedTab.animation(Theme.Animation.smooth)) {
-                        Label("Overview", systemImage: "chart.bar.fill").tag(0)
-                        Label("Countries", systemImage: "globe.americas.fill").tag(1)
-                        Label("History", systemImage: "clock.fill").tag(2)
-                    }
-                    .pickerStyle(.segmented)
-                    .padding(.horizontal)
-                    .padding(.bottom, Theme.Spacing.sm)
-                    
-                    // Content with smooth transitions
-                    TabView(selection: $selectedTab) {
-                        OverviewTab(statsManager: statsManager, quizType: selectedQuizType)
-                            .tag(0)
-                        
-                        CountriesTab(statsManager: statsManager, quizType: selectedQuizType)
-                            .tag(1)
-                        
-                        HistoryTab(statsManager: statsManager, quizType: selectedQuizType)
-                            .tag(2)
-                    }
-                    .tabViewStyle(.page(indexDisplayMode: .never))
                 }
+                .padding()
+                    
+                // Quiz Type Picker
+                Picker("Quiz Type", selection: $selectedQuizType.animation(Theme.Animation.smooth)) {
+                    ForEach(QuizType.allCases) { type in
+                        Text("\(type.emoji) \(type.tabLabel)")
+                            .tag(type)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal)
+                .padding(.bottom, Theme.Spacing.xs)
+                    
+                // Animated Tab Picker
+                Picker("Stats View", selection: $selectedTab.animation(Theme.Animation.smooth)) {
+                    Label("Overview", systemImage: "chart.bar.fill").tag(0)
+                    Label("Countries", systemImage: "globe.americas.fill").tag(1)
+                    Label("History", systemImage: "clock.fill").tag(2)
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal)
+                .padding(.bottom, Theme.Spacing.sm)
+                    
+                // Content with smooth transitions
+                Group {
+                    switch selectedTab {
+                    case 1: CountriesTab(statsManager: statsManager, quizType: selectedQuizType)
+                    case 2: HistoryTab(statsManager: statsManager, quizType: selectedQuizType)
+                    default: OverviewTab(statsManager: statsManager, quizType: selectedQuizType)
+                    }
+                }
+                .frame(maxHeight: .infinity, alignment: .top)
             }
-            .navigationBarHidden(true)
         }
     }
 }
@@ -284,6 +282,26 @@ struct CountriesTab: View {
                     Text("Times Asked").tag(SortOrder.timesAsked)
                 }
                 .pickerStyle(.segmented)
+
+                HStack {
+                    Image(systemName: "magnifyingglass")
+                        .foregroundStyle(Theme.Colors.textSecondary)
+                    TextField("Search countries or capitals", text: $searchText)
+                        .autocorrectionDisabled()
+                    if !searchText.isEmpty {
+                        Button {
+                            searchText = ""
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .foregroundStyle(Theme.Colors.textSecondary)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Clear search")
+                    }
+                }
+                .padding(Theme.Spacing.sm)
+                .background(.ultraThinMaterial)
+                .clipShape(.rect(cornerRadius: Theme.CornerRadius.sm))
             }
             .padding(.horizontal)
             .padding(.top, Theme.Spacing.sm)
@@ -296,7 +314,6 @@ struct CountriesTab: View {
                 }
             }
             .listStyle(.plain)
-            .searchable(text: $searchText, prompt: "Search countries or capitals")
         }
     }
     
@@ -309,47 +326,6 @@ struct CountriesTab: View {
         case .southAmerica: return "🗺️"
         case .oceania: return "🏝️"
         }
-    }
-}
-
-struct CountryStatsRow: View {
-    let country: Country
-    let stats: CountryStats?
-    
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(country.name)
-                .font(.headline)
-            
-            Text(country.capital)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-            
-            if let stats = stats {
-                HStack(spacing: 15) {
-                    Label("\(stats.timesAsked)", systemImage: "number")
-                        .font(.caption)
-                        .foregroundStyle(.blue)
-                    
-                    Label(String(format: "%.0f%%", stats.accuracy * 100), systemImage: "percent")
-                        .font(.caption)
-                        .foregroundStyle(stats.accuracy >= 0.8 ? .green : stats.accuracy >= 0.5 ? .orange : .red)
-                    
-                    if stats.accuracy >= 0.8 && stats.timesAsked >= 3 {
-                        Image(systemName: "star.fill")
-                            .font(.caption)
-                            .foregroundStyle(.yellow)
-                    }
-                }
-                .padding(.top, 2)
-            } else {
-                Text("Not yet asked")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .padding(.top, 2)
-            }
-        }
-        .padding(.vertical, 4)
     }
 }
 
@@ -474,56 +450,6 @@ struct HistoryTab: View {
     }
 }
 
-struct HistoryRow: View {
-    let entry: QuizHistoryEntry
-    
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text(entry.date, style: .date)
-                    .font(.headline)
-                Spacer()
-                Text(entry.date, style: .time)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-            
-            if let continent = entry.continent {
-                Text(continent.rawValue)
-                    .font(.caption)
-                    .foregroundStyle(.blue)
-                    .padding(.vertical, 2)
-            }
-            
-            HStack(spacing: 15) {
-                Label("\(entry.correctCount)/\(entry.questionsCount)", systemImage: "checkmark.circle.fill")
-                    .font(.caption)
-                    .foregroundStyle(.green)
-                
-                Label(String(format: "%.0f%%", entry.accuracy * 100), systemImage: "percent")
-                    .font(.caption)
-                    .foregroundStyle(.blue)
-                
-                Label(formatDuration(entry.duration), systemImage: "clock")
-                    .font(.caption)
-                    .foregroundStyle(.orange)
-            }
-            .padding(.top, 2)
-        }
-        .padding(.vertical, 4)
-    }
-    
-    private func formatDuration(_ duration: TimeInterval) -> String {
-        let minutes = Int(duration) / 60
-        let seconds = Int(duration) % 60
-        if minutes > 0 {
-            return "\(minutes)m \(seconds)s"
-        } else {
-            return "\(seconds)s"
-        }
-    }
-}
-
 struct ModernHistoryRow: View {
     let entry: QuizHistoryEntry
     
@@ -595,36 +521,6 @@ struct ModernHistoryRow: View {
         } else {
             return "\(seconds)s"
         }
-    }
-}
-
-struct StatsCard: View {
-    let icon: String
-    let color: Color
-    let title: String
-    let value: String
-    
-    var body: some View {
-        HStack(spacing: 15) {
-            Image(systemName: icon)
-                .font(.title2)
-                .foregroundStyle(color)
-                .frame(width: 40)
-            
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                Text(value)
-                    .font(.title3)
-                    .fontWeight(.semibold)
-            }
-            
-            Spacer()
-        }
-        .padding()
-        .background(Color(uiColor: .systemGray6))
-        .cornerRadius(12)
     }
 }
 
