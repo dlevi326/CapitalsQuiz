@@ -8,6 +8,8 @@
 import Foundation
 
 struct CountriesData {
+    static let capitalQuizItems = allCountries.map(\.capitalQuizItem)
+
     static let allCountries: [Country] = [
         // Africa
         Country(name: "Algeria", capital: "Algiers", continent: .africa),

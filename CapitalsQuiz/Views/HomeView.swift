@@ -13,17 +13,21 @@ struct HomeView: View {
     let quizType: QuizType
     @State private var showingStats = false
     @State private var showingResetAlert = false
-    @State private var selectedContinent: Continent? = nil
+    @State private var selectedCategory: String? = nil
     @State private var globeScale: CGFloat = 1.0
     @State private var buttonPressed: String? = nil
     
     private var questionCount: Int {
-        let availableCountries = if let continent = selectedContinent {
-            CountriesData.allCountries.filter { $0.continent == continent }
+        let availableItems = if let selectedCategory {
+            quizType.items.filter { $0.category == selectedCategory }
         } else {
-            CountriesData.allCountries
+            quizType.items
         }
-        return min(10, max(5, availableCountries.count))
+        return min(10, max(5, availableItems.count))
+    }
+
+    private var typeStats: QuizTypeStats? {
+        statsManager.stats[quizType]
     }
     
     var body: some View {
@@ -78,28 +82,28 @@ struct HomeView: View {
                             StatCard(
                                 icon: "checkmark.circle.fill",
                                 label: "Answered",
-                                value: "\(statsManager.totalQuestionsAnswered)",
+                                value: "\(typeStats?.totalQuestions ?? 0)",
                                 gradient: Theme.Gradients.primary
                             )
                                 
                             StatCard(
                                 icon: "target",
                                 label: "Accuracy",
-                                value: String(format: "%.1f%%", statsManager.overallAccuracy * 100),
+                                value: String(format: "%.1f%%", (typeStats?.accuracy ?? 0) * 100),
                                 gradient: Theme.Gradients.success
                             )
                                 
                             StatCard(
                                 icon: "flame.fill",
                                 label: "Current Streak",
-                                value: "\(statsManager.currentStreak)",
+                                value: "\(typeStats?.currentStreak ?? 0)",
                                 gradient: Theme.Gradients.warning
                             )
                                 
                             StatCard(
                                 icon: "trophy.fill",
                                 label: "Best Streak",
-                                value: "\(statsManager.longestStreak)",
+                                value: "\(typeStats?.longestStreak ?? 0)",
                                 gradient: Theme.Gradients.celebration
                             )
                         }
@@ -108,21 +112,21 @@ struct HomeView: View {
                     .gradientCardStyle(gradient: Theme.Gradients.quizCard)
                     .padding(.horizontal)
                         
-                    // Continent Filter Card
+                    // Category Filter Card
                     VStack(alignment: .leading, spacing: Theme.Spacing.md) {
                         HStack {
                             Text("Select Region")
                                 .font(Theme.Typography.title3)
                                 .foregroundStyle(Theme.Gradients.primary)
                             Spacer()
-                            Text(continentEmoji(for: selectedContinent))
+                            Text(quizType.categoryEmoji(selectedCategory))
                                 .font(.title)
                         }
                             
-                        Picker("Continent", selection: $selectedContinent) {
-                            Text("🌎 All Continents").tag(nil as Continent?)
-                            ForEach(Continent.allCases) { continent in
-                                Text("\(continentEmoji(for: continent)) \(continent.rawValue)").tag(continent as Continent?)
+                        Picker("Region", selection: $selectedCategory) {
+                            Text("\(quizType.categoryEmoji(nil)) \(quizType.allCategoriesLabel)").tag(nil as String?)
+                            ForEach(quizType.categories, id: \.self) { category in
+                                Text("\(quizType.categoryEmoji(category)) \(category)").tag(category as String?)
                             }
                         }
                         .pickerStyle(.menu)
@@ -149,7 +153,7 @@ struct HomeView: View {
                             }
                             Task {
                                 try? await Task.sleep(for: .seconds(0.1))
-                                quizManager.startQuiz(questionCount: questionCount, continent: selectedContinent)
+                                quizManager.startQuiz(questionCount: questionCount, category: selectedCategory)
                             }
                         } label: {
                             HStack {
@@ -231,18 +235,6 @@ struct HomeView: View {
             }
         } message: {
             Text("Are you sure you want to reset all your statistics? This cannot be undone.")
-        }
-    }
-    
-    private func continentEmoji(for continent: Continent?) -> String {
-        guard let continent = continent else { return "🌎" }
-        switch continent {
-        case .africa: return "🌍"
-        case .asia: return "🌏"
-        case .europe: return "🇪🇺"
-        case .northAmerica: return "🌎"
-        case .southAmerica: return "🗺️"
-        case .oceania: return "🏝️"
         }
     }
 }

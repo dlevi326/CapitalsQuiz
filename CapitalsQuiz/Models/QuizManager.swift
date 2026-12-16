@@ -13,39 +13,37 @@ import Observation
 class QuizManager {
     var currentSession: QuizSession?
     var showingResults = false
-    
+
     let statsManager: StatsManager
     let quizType: QuizType
-    
+
     init(statsManager: StatsManager, quizType: QuizType = .countryCapitals) {
         self.statsManager = statsManager
         self.quizType = quizType
     }
-    
-    func startQuiz(questionCount: Int = 10, continent: Continent? = nil) {
-        // Filter countries by continent if specified
-        let availableCountries = if let continent = continent {
-            CountriesData.allCountries.filter { $0.continent == continent }
+
+    func startQuiz(questionCount: Int = 10, category: String? = nil) {
+        let availableItems = if let category {
+            quizType.items.filter { $0.category == category }
         } else {
-            CountriesData.allCountries
+            quizType.items
         }
-        
-        // Adjust question count based on available countries
-        let adjustedCount = min(questionCount, max(5, availableCountries.count))
-        
-        let selectedCountries = selectCountries(count: adjustedCount, from: availableCountries)
-        let questions = selectedCountries.map { country in
-            createQuestion(for: country, from: availableCountries)
+
+        // Adjust question count based on available items
+        let adjustedCount = min(questionCount, max(5, availableItems.count))
+
+        let selectedItems = selectItems(count: adjustedCount, from: availableItems)
+        let questions = selectedItems.map { item in
+            createQuestion(for: item, from: availableItems)
         }
         currentSession = QuizSession(
             questions: questions,
-            continent: continent,
-            categoryFilter: continent?.rawValue,
+            categoryFilter: category,
             quizType: quizType
         )
         showingResults = false
     }
-    
+
     func submitAnswer(_ answer: String) {
         guard var session = currentSession else { return }
         guard session.currentQuestion != nil else { return }
@@ -53,7 +51,7 @@ class QuizManager {
         _ = session.submitAnswer(answer)
 
         currentSession = session
-        
+
         if session.isComplete && !session.quitEarly {
             // Only commit stats when quiz completes naturally (not quit)
             commitStatsForSession(session)
@@ -61,80 +59,70 @@ class QuizManager {
             showingResults = true
         }
     }
-    
+
     func quitQuiz() {
         guard var session = currentSession else { return }
-        
+
         session.quitEarly = true
         session.endTime = Date()
         currentSession = session
         showingResults = true
         // Stats are NOT committed when quitting
     }
-    
+
     private func commitStatsForSession(_ session: QuizSession) {
-        // Commit all answers to stats
         for question in session.questions {
-            if let isCorrect = session.answers[question.country.name] {
-                statsManager.recordAnswer(
-                    for: question.country,
-                    isCorrect: isCorrect,
-                    quizType: quizType,
-                    category: question.country.continent.rawValue
-                )
+            if let isCorrect = session.answers[question.item.id] {
+                statsManager.recordAnswer(for: question.item, isCorrect: isCorrect, quizType: quizType)
             }
         }
     }
-    
+
     func endQuiz() {
         currentSession = nil
         showingResults = false
     }
-    
-    // Adaptive country selection algorithm
-    private func selectCountries(count: Int, from availableCountries: [Country]) -> [Country] {
-        var selectedCountries: [Country] = []
-        
-        let neverAsked = statsManager.getNeverAskedCountries(from: availableCountries)
-        let weakest = statsManager.getWeakestCountries(from: availableCountries, limit: count)
-        
-        // Strategy: 
-        // - 50% from weakest countries (if available)
+
+    // Adaptive selection algorithm
+    private func selectItems(count: Int, from availableItems: [QuizItem]) -> [QuizItem] {
+        var selectedItems: [QuizItem] = []
+
+        let neverAsked = statsManager.neverAskedItems(from: availableItems, quizType: quizType)
+        let weakest = statsManager.weakestItems(from: availableItems, quizType: quizType, limit: count)
+
+        // Strategy:
+        // - 50% from weakest items (if available)
         // - 30% from never asked (if available)
-        // - 20% random from all countries
-        
+        // - 20% random from all items
+
         let weakCount = min(count / 2, weakest.count)
         let neverAskedCount = min(count * 3 / 10, neverAsked.count)
         let randomCount = count - weakCount - neverAskedCount
-        
-        // Add weakest countries
-        selectedCountries.append(contentsOf: weakest.prefix(weakCount))
-        
-        // Add never asked countries
-        selectedCountries.append(contentsOf: neverAsked.shuffled().prefix(neverAskedCount))
-        
-        // Fill remaining with random countries from available pool
-        let remaining = availableCountries.filter { country in
-            !selectedCountries.contains { $0.id == country.id }
+
+        selectedItems.append(contentsOf: weakest.prefix(weakCount))
+        selectedItems.append(contentsOf: neverAsked.shuffled().prefix(neverAskedCount))
+
+        // Fill remaining with random items from available pool
+        let remaining = availableItems.filter { item in
+            !selectedItems.contains { $0.id == item.id }
         }
-        selectedCountries.append(contentsOf: remaining.shuffled().prefix(randomCount))
-        
-        return selectedCountries.shuffled()
+        selectedItems.append(contentsOf: remaining.shuffled().prefix(randomCount))
+
+        return selectedItems.shuffled()
     }
-    
-    private func createQuestion(for country: Country, from availableCountries: [Country]) -> QuizQuestion {
-        // Get 3 random wrong answers from the available country pool
-        let wrongCapitals = availableCountries
-            .filter { $0.capital != country.capital }
-            .map { $0.capital }
+
+    private func createQuestion(for item: QuizItem, from availableItems: [QuizItem]) -> QuizQuestion {
+        // Get 3 random wrong answers from the available pool
+        let wrongAnswers = availableItems
+            .filter { $0.answer != item.answer }
+            .map(\.answer)
             .shuffled()
             .prefix(3)
-        
+
         return QuizQuestion(
-            country: country,
-            wrongAnswers: Array(wrongCapitals),
+            item: item,
+            wrongAnswers: Array(wrongAnswers),
             questionFormat: quizType.questionFormat
         )
     }
 }
-

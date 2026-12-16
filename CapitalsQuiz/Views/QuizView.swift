@@ -90,7 +90,7 @@ struct QuizView: View {
                         VStack(spacing: Theme.Spacing.lg) {
                             // Question Card with animation
                             VStack(spacing: Theme.Spacing.sm) {
-                                Text("🌍")
+                                Text(quizManager.quizType.emoji)
                                     .font(.system(size: 35))
                                     .scaleEffect(questionScale)
 
@@ -98,7 +98,7 @@ struct QuizView: View {
                                     .font(Theme.Typography.title3)
                                     .foregroundStyle(Theme.Colors.textSecondary)
 
-                                Text(currentQuestion.country.name)
+                                Text(currentQuestion.item.prompt)
                                     .font(Theme.Typography.title2)
                                     .foregroundStyle(Theme.Gradients.primary)
                                     .multilineTextAlignment(.center)
@@ -113,7 +113,7 @@ struct QuizView: View {
                             .scaleEffect(questionScale)
                             .opacity(questionOpacity)
                             .offset(x: questionOffset)
-                            .id(currentQuestion.country.name)
+                            .id(currentQuestion.item.id)
                             .transition(.asymmetric(
                                 insertion: .scale.combined(with: .opacity),
                                 removal: .scale.combined(with: .opacity)
@@ -135,7 +135,7 @@ struct QuizView: View {
                                     .transition(.scale.combined(with: .opacity))
                                     .animation(
                                         Theme.Animation.bouncy.delay(Double(index) * 0.05),
-                                        value: currentQuestion.country.name
+                                        value: currentQuestion.item.id
                                     )
                                 }
                             }

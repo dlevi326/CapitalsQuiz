@@ -27,9 +27,9 @@ MVVM with `@Observable` (Observation framework) managers held in `@State` by `Co
 `ContentView` is a `TabView`; each quiz tab uses `QuizTabWrapper`, which switches between `HomeView` → `QuizView` → `ResultView` based on `currentSession`/`showingResults`. A fourth tab is `StatsView`. Transitions are animated off those two published flags.
 
 ### Quiz content model
-- `Quizzable` protocol (`id`, `displayName`, `answer`, `category`) is the abstraction for quiz items; `Country` is the one concrete conformer so far.
-- `QuizType` enum drives all per-mode config (tab icon/label, titles, emoji, question format) **and** gates availability via `isImplemented`. Only `.countryCapitals` is implemented; `.usStateCapitals` and `.countryFlags` render `ComingSoonView`. To ship a new mode, flip `isImplemented` and supply its data.
-- Question/country selection in `QuizManager.selectCountries` is adaptive: ~50% weakest, ~30% never-asked, ~20% random (from `StatsManager` history).
+- Every mode quizzes on `QuizItem` (`id`, `prompt`, `answer`, `category`), a plain struct. Source models (`Country`) convert to it; managers, sessions, stats and views only ever see `QuizItem`. `id` keys saved per-item stats, so never change an existing mode's ids (countries use the country name).
+- `QuizType` enum drives all per-mode config (tab icon/label, titles, emoji, question format) **and** gates availability via `isImplemented`. Only `.countryCapitals` is implemented; `.usStateCapitals` and `.countryFlags` render `ComingSoonView`. Each case also supplies its `items`, `categories` (picker order), `allCategoriesLabel`, `itemsLabel` and `categoryEmoji`. To ship a new mode, supply those and flip `isImplemented`.
+- Question selection in `QuizManager.selectItems` is adaptive: ~50% weakest, ~30% never-asked, ~20% random, from that quiz type's `StatsManager` history.
 
 ### Styling
 Centralize colors/gradients in `Theme` (`Theme.Colors.*`, `Theme.Gradients.*`) rather than hardcoding `Color(...)` in views.
@@ -39,4 +39,4 @@ Centralize colors/gradients in `Theme` (`Theme.Colors.*`, `Theme.Gradients.*`) r
 - SwiftUI only (no UIKit). Use `#Preview` (not `PreviewProvider`), `.foregroundStyle()` (not `.foregroundColor`), SF Symbols for icons.
 - Unit tests: **Swift Testing** (`import Testing`, `@Test`, `#expect`). UI tests: XCTest with `XCUIApplication`, `continueAfterFailure = false`.
 - Swift concurrency (`async/await`); keep UI-touching code on `@MainActor`.
-- Keep new quiz item types conforming to `Quizzable` so managers and stats stay generic.
+- New modes feed `QuizItem`s through `QuizType`; don't reintroduce mode-specific types (`Country`, `Continent`) into managers or views.

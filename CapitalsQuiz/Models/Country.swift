@@ -16,9 +16,20 @@ enum Continent: String, Codable, CaseIterable, Identifiable {
     case oceania = "Oceania"
     
     var id: String { rawValue }
+
+    var emoji: String {
+        switch self {
+        case .africa: return "🌍"
+        case .asia: return "🌏"
+        case .europe: return "🇪🇺"
+        case .northAmerica: return "🌎"
+        case .southAmerica: return "🗺️"
+        case .oceania: return "🏝️"
+        }
+    }
 }
 
-struct Country: Identifiable, Codable, Hashable, Quizzable {
+struct Country: Identifiable, Hashable {
     let id: String
     let name: String
     let capital: String
@@ -31,8 +42,7 @@ struct Country: Identifiable, Codable, Hashable, Quizzable {
         self.continent = continent
     }
     
-    // Quizzable conformance
-    var displayName: String { name }
-    var answer: String { capital }
-    var category: String { continent.rawValue }
+    var capitalQuizItem: QuizItem {
+        QuizItem(id: id, prompt: name, answer: capital, category: continent.rawValue)
+    }
 }

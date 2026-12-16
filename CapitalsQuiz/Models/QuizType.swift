@@ -62,6 +62,47 @@ enum QuizType: String, CaseIterable, Codable, Identifiable {
         }
     }
     
+    var items: [QuizItem] {
+        switch self {
+        case .countryCapitals: return CountriesData.capitalQuizItems
+        case .usStateCapitals: return []
+        case .countryFlags: return []
+        }
+    }
+
+    /// The values `QuizItem.category` takes in this mode, in picker order.
+    var categories: [String] {
+        switch self {
+        case .countryCapitals, .countryFlags: return Continent.allCases.map(\.rawValue)
+        case .usStateCapitals: return []
+        }
+    }
+
+    /// Picker label for "no category filter".
+    var allCategoriesLabel: String {
+        switch self {
+        case .countryCapitals, .countryFlags: return "All Continents"
+        case .usStateCapitals: return "All Regions"
+        }
+    }
+
+    /// Plural noun for the items, e.g. the Stats tab segment and search placeholder.
+    var itemsLabel: String {
+        switch self {
+        case .countryCapitals, .countryFlags: return "Countries"
+        case .usStateCapitals: return "States"
+        }
+    }
+
+    func categoryEmoji(_ category: String?) -> String {
+        switch self {
+        case .countryCapitals, .countryFlags:
+            return category.flatMap { Continent(rawValue: $0)?.emoji } ?? "🌎"
+        case .usStateCapitals:
+            return "🇺🇸"
+        }
+    }
+
     var isImplemented: Bool {
         switch self {
         case .countryCapitals: return true
