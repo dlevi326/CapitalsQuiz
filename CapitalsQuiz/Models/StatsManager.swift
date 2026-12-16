@@ -112,23 +112,21 @@ class StatsManager {
         saveStats()
     }
     
-    /// Countries from `pool` the user has missed, worst accuracy first. Perfectly-answered
-    /// countries are excluded so a strong user isn't re-drilled on things they already know.
+    /// Countries from `pool` the user has seen, least-confident first.
+    ///
+    /// Ranked by a smoothed score, (correct + 1) / (asked + 2), rather than raw accuracy, so
+    /// evidence counts: 1/1 scores 0.67 and keeps coming back, while 10/10 scores 0.92 and fades.
     func getWeakestCountries(from pool: [Country], limit: Int) -> [Country] {
         guard let itemStats = stats[.countryCapitals]?.itemStats else { return [] }
 
-        let missed = pool.filter { country in
-            guard let stat = itemStats[country.id] else { return false }
-            return stat.timesAsked > 0 && stat.accuracy < 1
+        var scored: [(country: Country, score: Double)] = []
+        for country in pool {
+            guard let stat = itemStats[country.id], stat.timesAsked > 0 else { continue }
+            let score = Double(stat.timesCorrect + 1) / Double(stat.timesAsked + 2)
+            scored.append((country, score))
         }
-        let sorted = missed.sorted { a, b in
-            let statA = itemStats[a.id]!, statB = itemStats[b.id]!
-            if statA.accuracy != statB.accuracy {
-                return statA.accuracy < statB.accuracy
-            }
-            return statA.timesAsked > statB.timesAsked
-        }
-        return Array(sorted.prefix(limit))
+        scored.sort { $0.score < $1.score }
+        return scored.prefix(limit).map(\.country)
     }
 
     func getNeverAskedCountries(from pool: [Country]) -> [Country] {
