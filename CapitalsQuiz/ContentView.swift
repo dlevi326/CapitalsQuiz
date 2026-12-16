@@ -12,6 +12,9 @@ struct ContentView: View {
     @State private var countryCapitalsQuizManager: QuizManager
     @State private var usStatesQuizManager: QuizManager
     @State private var flagsQuizManager: QuizManager
+    // Explicit selection: without it, a tab's badge appearing rebuilds the tab items and
+    // TabView snaps back to the first tab (starting a States quiz jumped to Capitals).
+    @State private var selectedTab = 0
 
     init() {
         let stats = StatsManager()
@@ -22,7 +25,7 @@ struct ContentView: View {
     }
     
     var body: some View {
-        TabView {
+        TabView(selection: $selectedTab) {
             // Country Capitals Tab
             QuizTabWrapper(
                 quizType: .countryCapitals,
@@ -33,8 +36,9 @@ struct ContentView: View {
                 Label(QuizType.countryCapitals.tabLabel, systemImage: QuizType.countryCapitals.tabIcon)
             }
             .badge(countryCapitalsQuizManager.currentSession != nil ? "●" : nil)
+            .tag(0)
             
-            // US States Tab (Coming Soon)
+            // US States Tab
             QuizTabWrapper(
                 quizType: .usStateCapitals,
                 quizManager: usStatesQuizManager,
@@ -43,6 +47,8 @@ struct ContentView: View {
             .tabItem {
                 Label(QuizType.usStateCapitals.tabLabel, systemImage: QuizType.usStateCapitals.tabIcon)
             }
+            .badge(usStatesQuizManager.currentSession != nil ? "●" : nil)
+            .tag(1)
             
             // Flags Tab (Coming Soon)
             QuizTabWrapper(
@@ -53,12 +59,14 @@ struct ContentView: View {
             .tabItem {
                 Label(QuizType.countryFlags.tabLabel, systemImage: QuizType.countryFlags.tabIcon)
             }
+            .tag(2)
             
             // Stats Tab
             StatsView(statsManager: statsManager)
                 .tabItem {
                     Label("Stats", systemImage: "chart.bar.fill")
                 }
+                .tag(3)
         }
     }
 }

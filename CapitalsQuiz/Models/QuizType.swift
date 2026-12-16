@@ -65,7 +65,7 @@ enum QuizType: String, CaseIterable, Codable, Identifiable {
     var items: [QuizItem] {
         switch self {
         case .countryCapitals: return CountriesData.capitalQuizItems
-        case .usStateCapitals: return []
+        case .usStateCapitals: return StatesData.capitalQuizItems
         case .countryFlags: return []
         }
     }
@@ -74,7 +74,7 @@ enum QuizType: String, CaseIterable, Codable, Identifiable {
     var categories: [String] {
         switch self {
         case .countryCapitals, .countryFlags: return Continent.allCases.map(\.rawValue)
-        case .usStateCapitals: return []
+        case .usStateCapitals: return USRegion.allCases.map(\.rawValue)
         }
     }
 
@@ -99,14 +99,14 @@ enum QuizType: String, CaseIterable, Codable, Identifiable {
         case .countryCapitals, .countryFlags:
             return category.flatMap { Continent(rawValue: $0)?.emoji } ?? "🌎"
         case .usStateCapitals:
-            return "🇺🇸"
+            return category.flatMap { USRegion(rawValue: $0)?.emoji } ?? "🇺🇸"
         }
     }
 
     var isImplemented: Bool {
         switch self {
         case .countryCapitals: return true
-        case .usStateCapitals: return false
+        case .usStateCapitals: return true
         case .countryFlags: return false
         }
     }

@@ -226,15 +226,15 @@ struct HomeView: View {
             }
         }
         .sheet(isPresented: $showingStats) {
-            StatsView(statsManager: statsManager)
+            StatsView(statsManager: statsManager, quizType: quizType)
         }
         .alert("Reset Statistics", isPresented: $showingResetAlert) {
             Button("Cancel", role: .cancel) {}
             Button("Reset", role: .destructive) {
-                statsManager.resetStats()
+                statsManager.resetStats(for: quizType)
             }
         } message: {
-            Text("Are you sure you want to reset all your statistics? This cannot be undone.")
+            Text("Are you sure you want to reset your \(quizType.rawValue) statistics? This cannot be undone.")
         }
     }
 }

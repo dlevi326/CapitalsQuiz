@@ -12,7 +12,12 @@ struct StatsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.isPresented) private var isPresented
     @State private var selectedTab = 0
-    @State private var selectedQuizType: QuizType = .countryCapitals
+    @State private var selectedQuizType: QuizType
+
+    init(statsManager: StatsManager, quizType: QuizType = .countryCapitals) {
+        self.statsManager = statsManager
+        _selectedQuizType = State(initialValue: quizType)
+    }
     
     var body: some View {
         ZStack {
