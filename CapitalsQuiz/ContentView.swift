@@ -14,7 +14,8 @@ struct ContentView: View {
     @State private var flagsQuizManager: QuizManager
     // Explicit selection: without it, a tab's badge appearing rebuilds the tab items and
     // TabView snaps back to the first tab (starting a States quiz jumped to Capitals).
-    @State private var selectedTab = 0
+    // Persisted so relaunching returns to the last-used tab.
+    @AppStorage("selectedTab") private var selectedTab = 0
 
     init() {
         let stats = StatsManager()

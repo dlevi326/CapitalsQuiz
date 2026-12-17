@@ -13,10 +13,24 @@ struct HomeView: View {
     let quizType: QuizType
     @State private var showingStats = false
     @State private var showingResetAlert = false
-    @State private var selectedCategory: String? = nil
+    @AppStorage private var storedCategory: String?
     @State private var globeScale: CGFloat = 1.0
     @State private var buttonPressed: String? = nil
     
+    init(quizManager: QuizManager, statsManager: StatsManager, quizType: QuizType) {
+        self.quizManager = quizManager
+        self.statsManager = statsManager
+        self.quizType = quizType
+        // Keyed by case name, not rawValue: rawValue is display text and may be reworded.
+        _storedCategory = AppStorage("selectedCategory.\(quizType)")
+    }
+
+    // A saved category can outlive the data (renamed or removed), so fall back to "All".
+    private var selectedCategory: String? {
+        get { storedCategory.flatMap { quizType.categories.contains($0) ? $0 : nil } }
+        nonmutating set { storedCategory = newValue }
+    }
+
     private var questionCount: Int {
         let availableItems = if let selectedCategory {
             quizType.items.filter { $0.category == selectedCategory }
@@ -123,7 +137,7 @@ struct HomeView: View {
                                 .font(.title)
                         }
                             
-                        Picker("Region", selection: $selectedCategory) {
+                        Picker("Region", selection: Binding(get: { selectedCategory }, set: { selectedCategory = $0 })) {
                             Text("\(quizType.categoryEmoji(nil)) \(quizType.allCategoriesLabel)").tag(nil as String?)
                             ForEach(quizType.categories, id: \.self) { category in
                                 Text("\(quizType.categoryEmoji(category)) \(category)").tag(category as String?)
