@@ -12,9 +12,8 @@ struct QuizSession {
     var endTime: Date?
     var questions: [QuizQuestion]
     var currentQuestionIndex: Int
-    var answers: [String: Bool] // countryName: isCorrect
-    let continent: Continent? // Track which continent filter was used (for backward compatibility)
-    let categoryFilter: String? // Generic category filter
+    var answers: [String: Bool] // item id: isCorrect
+    let categoryFilter: String?
     let quizType: QuizType
     var quitEarly: Bool = false
     
@@ -35,13 +34,12 @@ struct QuizSession {
         quitEarly || currentQuestionIndex >= questions.count
     }
     
-    init(questions: [QuizQuestion], continent: Continent? = nil, categoryFilter: String? = nil, quizType: QuizType = .countryCapitals) {
+    init(questions: [QuizQuestion], categoryFilter: String?, quizType: QuizType) {
         self.startTime = Date()
         self.questions = questions
         self.currentQuestionIndex = 0
         self.answers = [:]
-        self.continent = continent
-        self.categoryFilter = categoryFilter ?? continent?.rawValue
+        self.categoryFilter = categoryFilter
         self.quizType = quizType
     }
     
@@ -49,7 +47,7 @@ struct QuizSession {
         guard let question = currentQuestion else { return false }
         
         let isCorrect = answer == question.correctAnswer
-        answers[question.country.name] = isCorrect
+        answers[question.item.id] = isCorrect
         currentQuestionIndex += 1
         
         if isComplete {

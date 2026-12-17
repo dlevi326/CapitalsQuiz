@@ -25,42 +25,17 @@ class StatsManager {
     private let longestStreakKey = "longestStreak"
     private let quizHistoryKey = "quizHistory"
     
-    // Computed properties for Country Capitals quiz type
-    var totalQuestionsAnswered: Int {
-        stats[.countryCapitals]?.totalQuestions ?? 0
-    }
-    
-    var totalCorrectAnswers: Int {
-        stats[.countryCapitals]?.totalCorrect ?? 0
-    }
-    
-    var currentStreak: Int {
-        stats[.countryCapitals]?.currentStreak ?? 0
-    }
-    
-    var longestStreak: Int {
-        stats[.countryCapitals]?.longestStreak ?? 0
-    }
-    
-    var quizHistory: [QuizHistoryEntry] {
-        stats[.countryCapitals]?.quizHistory ?? []
-    }
-    
-    var overallAccuracy: Double {
-        stats[.countryCapitals]?.accuracy ?? 0
-    }
-    
     init() {
         loadStats()
     }
     
-    func recordAnswer<T: Quizzable>(for item: T, isCorrect: Bool, quizType: QuizType, category: String) {
+    func recordAnswer(for item: QuizItem, isCorrect: Bool, quizType: QuizType) {
         var typeStats = stats[quizType] ?? QuizTypeStats(quizType: quizType)
         
         // Update item stats
         var itemStat = typeStats.itemStats[item.id] ?? ItemStats(
             itemId: item.id,
-            itemName: item.displayName
+            itemName: item.prompt
         )
         itemStat.timesAsked += 1
         if isCorrect { itemStat.timesCorrect += 1 }
@@ -68,10 +43,10 @@ class StatsManager {
         typeStats.itemStats[item.id] = itemStat
         
         // Update category stats
-        var catStats = typeStats.categoryStats[category] ?? CategoryStats(categoryName: category)
+        var catStats = typeStats.categoryStats[item.category] ?? CategoryStats(categoryName: item.category)
         catStats.questionsAnswered += 1
         if isCorrect { catStats.correctAnswers += 1 }
-        typeStats.categoryStats[category] = catStats
+        typeStats.categoryStats[item.category] = catStats
         
         // Update overall stats
         typeStats.totalQuestions += 1
@@ -98,7 +73,7 @@ class StatsManager {
             questionsCount: session.totalQuestions,
             correctCount: session.correctCount,
             duration: duration,
-            continent: session.continent,
+            category: session.categoryFilter,
             quizType: quizType
         )
         typeStats.quizHistory.append(entry)
@@ -112,25 +87,25 @@ class StatsManager {
         saveStats()
     }
     
-    /// Countries from `pool` the user has seen, least-confident first.
+    /// Items from `pool` the user has seen in `quizType`, least-confident first.
     ///
     /// Ranked by a smoothed score, (correct + 1) / (asked + 2), rather than raw accuracy, so
     /// evidence counts: 1/1 scores 0.67 and keeps coming back, while 10/10 scores 0.92 and fades.
-    func getWeakestCountries(from pool: [Country], limit: Int) -> [Country] {
-        guard let itemStats = stats[.countryCapitals]?.itemStats else { return [] }
+    func weakestItems(from pool: [QuizItem], quizType: QuizType, limit: Int) -> [QuizItem] {
+        guard let itemStats = stats[quizType]?.itemStats else { return [] }
 
-        var scored: [(country: Country, score: Double)] = []
-        for country in pool {
-            guard let stat = itemStats[country.id], stat.timesAsked > 0 else { continue }
+        var scored: [(item: QuizItem, score: Double)] = []
+        for item in pool {
+            guard let stat = itemStats[item.id], stat.timesAsked > 0 else { continue }
             let score = Double(stat.timesCorrect + 1) / Double(stat.timesAsked + 2)
-            scored.append((country, score))
+            scored.append((item, score))
         }
         scored.sort { $0.score < $1.score }
-        return scored.prefix(limit).map(\.country)
+        return scored.prefix(limit).map(\.item)
     }
 
-    func getNeverAskedCountries(from pool: [Country]) -> [Country] {
-        let itemStats = stats[.countryCapitals]?.itemStats ?? [:]
+    func neverAskedItems(from pool: [QuizItem], quizType: QuizType) -> [QuizItem] {
+        let itemStats = stats[quizType]?.itemStats ?? [:]
         return pool.filter { itemStats[$0.id] == nil }
     }
     
@@ -222,7 +197,7 @@ struct QuizHistoryEntry: Codable, Identifiable {
     let questionsCount: Int
     let correctCount: Int
     let duration: TimeInterval
-    let continent: Continent?
+    let category: String?
     var quizType: QuizType?
     
     var accuracy: Double {
@@ -230,7 +205,10 @@ struct QuizHistoryEntry: Codable, Identifiable {
         return Double(correctCount) / Double(questionsCount)
     }
     
+    // `category` is saved under "continent": entries written before quiz modes were generic stored a
+    // Continent, whose raw value is the same string, so existing history decodes unchanged.
     enum CodingKeys: String, CodingKey {
-        case date, questionsCount, correctCount, duration, continent, quizType
+        case date, questionsCount, correctCount, duration, quizType
+        case category = "continent"
     }
 }

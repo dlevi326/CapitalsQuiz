@@ -12,7 +12,12 @@ struct StatsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.isPresented) private var isPresented
     @State private var selectedTab = 0
-    @State private var selectedQuizType: QuizType = .countryCapitals
+    @State private var selectedQuizType: QuizType
+
+    init(statsManager: StatsManager, quizType: QuizType = .countryCapitals) {
+        self.statsManager = statsManager
+        _selectedQuizType = State(initialValue: quizType)
+    }
     
     var body: some View {
         ZStack {
@@ -55,7 +60,7 @@ struct StatsView: View {
                 // Animated Tab Picker
                 Picker("Stats View", selection: $selectedTab.animation(Theme.Animation.smooth)) {
                     Label("Overview", systemImage: "chart.bar.fill").tag(0)
-                    Label("Countries", systemImage: "globe.americas.fill").tag(1)
+                    Label(selectedQuizType.itemsLabel, systemImage: selectedQuizType.tabIcon).tag(1)
                     Label("History", systemImage: "clock.fill").tag(2)
                 }
                 .pickerStyle(.segmented)
@@ -65,11 +70,13 @@ struct StatsView: View {
                 // Content with smooth transitions
                 Group {
                     switch selectedTab {
-                    case 1: CountriesTab(statsManager: statsManager, quizType: selectedQuizType)
+                    case 1: ItemsTab(statsManager: statsManager, quizType: selectedQuizType)
                     case 2: HistoryTab(statsManager: statsManager, quizType: selectedQuizType)
                     default: OverviewTab(statsManager: statsManager, quizType: selectedQuizType)
                     }
                 }
+                // Category filters are per mode ("Europe" means nothing for states), so start fresh.
+                .id(selectedQuizType)
                 .frame(maxHeight: .infinity, alignment: .top)
             }
         }
@@ -79,7 +86,7 @@ struct StatsView: View {
 struct OverviewTab: View {
     let statsManager: StatsManager
     let quizType: QuizType
-    @State private var selectedContinent: Continent? = nil
+    @State private var selectedCategory: String? = nil
     
     private var typeStats: QuizTypeStats? {
         statsManager.stats[quizType]
@@ -90,9 +97,8 @@ struct OverviewTab: View {
             return (0, 0, 0.0)
         }
         
-        if let continent = selectedContinent {
-            let key = continent.rawValue
-            if let cStats = typeStats.categoryStats[key] {
+        if let selectedCategory {
+            if let cStats = typeStats.categoryStats[selectedCategory] {
                 return (cStats.questionsAnswered, cStats.correctAnswers, cStats.accuracy)
             }
             return (0, 0, 0.0)
@@ -104,21 +110,21 @@ struct OverviewTab: View {
     var body: some View {
         ScrollView {
             VStack(spacing: Theme.Spacing.lg) {
-                // Continent Filter Card
+                // Category Filter Card
                 VStack(alignment: .leading, spacing: Theme.Spacing.md) {
                     HStack {
                         Text("Filter by Region")
                             .font(Theme.Typography.headline)
                             .foregroundStyle(Theme.Gradients.primary)
                         Spacer()
-                        Text(getEmoji(for: selectedContinent))
+                        Text(quizType.categoryEmoji(selectedCategory))
                             .font(.title2)
                     }
                     
-                    Picker("Continent", selection: $selectedContinent.animation(Theme.Animation.smooth)) {
-                        Text("🌎 All Continents").tag(nil as Continent?)
-                        ForEach(Continent.allCases) { continent in
-                            Text("\(getEmoji(for: continent)) \(continent.rawValue)").tag(continent as Continent?)
+                    Picker("Region", selection: $selectedCategory.animation(Theme.Animation.smooth)) {
+                        Text("\(quizType.categoryEmoji(nil)) \(quizType.allCategoriesLabel)").tag(nil as String?)
+                        ForEach(quizType.categories, id: \.self) { category in
+                            Text("\(quizType.categoryEmoji(category)) \(category)").tag(category as String?)
                         }
                     }
                     .pickerStyle(.menu)
@@ -130,7 +136,7 @@ struct OverviewTab: View {
                 
                 // Overall Stats
                 VStack(alignment: .leading, spacing: Theme.Spacing.md) {
-                    Text(selectedContinent == nil ? "Overall Performance" : "\(selectedContinent!.rawValue) Performance")
+                    Text(selectedCategory.map { "\($0) Performance" } ?? "Overall Performance")
                         .font(Theme.Typography.title2)
                         .foregroundStyle(Theme.Gradients.primary)
                         .padding(.horizontal)
@@ -157,7 +163,7 @@ struct OverviewTab: View {
                             value: String(format: "%.1f%%", filteredStats.accuracy * 100)
                         )
                         
-                        if selectedContinent == nil {
+                        if selectedCategory == nil {
                             ModernStatsCard(
                                 icon: "flame.fill",
                                 gradient: Theme.Gradients.warning,
@@ -176,26 +182,21 @@ struct OverviewTab: View {
                     .padding(.horizontal)
                 }
                 
-                // Countries Progress
+                // Learning Progress
                 VStack(alignment: .leading, spacing: Theme.Spacing.md) {
                     Text("Learning Progress")
                         .font(Theme.Typography.title2)
                         .foregroundStyle(Theme.Gradients.primary)
                         .padding(.horizontal)
                     
-                    let allCountriesFiltered = selectedContinent == nil ? CountriesData.allCountries : CountriesData.allCountries.filter { $0.continent == selectedContinent }
-                    let totalCountries = allCountriesFiltered.count
-                    let askedCountries = (typeStats?.itemStats.values.filter { stat in
-                        allCountriesFiltered.contains { $0.name == stat.itemName }
-                    }.count) ?? 0
-                    let masteredCountries = (typeStats?.itemStats.values.filter { stat in
-                        stat.accuracy >= 0.8 && stat.timesAsked >= 3 && allCountriesFiltered.contains { $0.name == stat.itemName }
-                    }.count) ?? 0
+                    let filteredItems = selectedCategory == nil ? quizType.items : quizType.items.filter { $0.category == selectedCategory }
+                    let seenStats = filteredItems.compactMap { typeStats?.itemStats[$0.id] }
+                    let masteredCount = seenStats.filter { $0.accuracy >= 0.8 && $0.timesAsked >= 3 }.count
                     
                     LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: Theme.Spacing.md) {
-                        ProgressCard(icon: "globe.americas.fill", gradient: Theme.Gradients.primary, title: "Total", value: "\(totalCountries)")
-                        ProgressCard(icon: "eye.fill", gradient: Theme.Gradients.success, title: "Seen", value: "\(askedCountries)")
-                        ProgressCard(icon: "star.fill", gradient: LinearGradient(colors: [Theme.Colors.accentYellow, Theme.Colors.warningOrange], startPoint: .topLeading, endPoint: .bottomTrailing), title: "Mastered", value: "\(masteredCountries)")
+                        ProgressCard(icon: quizType.tabIcon, gradient: Theme.Gradients.primary, title: "Total", value: "\(filteredItems.count)")
+                        ProgressCard(icon: "eye.fill", gradient: Theme.Gradients.success, title: "Seen", value: "\(seenStats.count)")
+                        ProgressCard(icon: "star.fill", gradient: LinearGradient(colors: [Theme.Colors.accentYellow, Theme.Colors.warningOrange], startPoint: .topLeading, endPoint: .bottomTrailing), title: "Mastered", value: "\(masteredCount)")
                     }
                     .padding(.horizontal)
                 }
@@ -204,25 +205,14 @@ struct OverviewTab: View {
         }
     }
     
-    private func getEmoji(for continent: Continent?) -> String {
-        guard let continent = continent else { return "🌎" }
-        switch continent {
-        case .africa: return "🌍"
-        case .asia: return "🌏"
-        case .europe: return "🇪🇺"
-        case .northAmerica: return "🌎"
-        case .southAmerica: return "🗺️"
-        case .oceania: return "🏝️"
-        }
-    }
 }
 
-struct CountriesTab: View {
+struct ItemsTab: View {
     let statsManager: StatsManager
     let quizType: QuizType
     @State private var searchText = ""
     @State private var sortOrder = SortOrder.accuracy
-    @State private var selectedContinent: Continent? = nil
+    @State private var selectedCategory: String? = nil
     
     enum SortOrder {
         case accuracy, name, timesAsked
@@ -232,17 +222,16 @@ struct CountriesTab: View {
         statsManager.stats[quizType]
     }
     
-    var sortedCountries: [(country: Country, stats: ItemStats?)] {
-        // Filter by continent first
-        let continentFiltered = selectedContinent == nil ? CountriesData.allCountries : CountriesData.allCountries.filter { $0.continent == selectedContinent }
+    var sortedItems: [(item: QuizItem, stats: ItemStats?)] {
+        let categoryFiltered = selectedCategory == nil ? quizType.items : quizType.items.filter { $0.category == selectedCategory }
         
-        let allCountriesWithStats = continentFiltered.map { country in
-            (country: country, stats: typeStats?.itemStats[country.id])
+        let allItemsWithStats = categoryFiltered.map { item in
+            (item: item, stats: typeStats?.itemStats[item.id])
         }
         
-        let filtered = searchText.isEmpty ? allCountriesWithStats : allCountriesWithStats.filter {
-            $0.country.name.localizedCaseInsensitiveContains(searchText) ||
-            $0.country.capital.localizedCaseInsensitiveContains(searchText)
+        let filtered = searchText.isEmpty ? allItemsWithStats : allItemsWithStats.filter {
+            $0.item.prompt.localizedCaseInsensitiveContains(searchText) ||
+            $0.item.answer.localizedCaseInsensitiveContains(searchText)
         }
         
         return filtered.sorted { item1, item2 in
@@ -252,7 +241,7 @@ struct CountriesTab: View {
                 let acc2 = item2.stats?.accuracy ?? 0
                 return acc1 < acc2
             case .name:
-                return item1.country.name < item2.country.name
+                return item1.item.prompt < item2.item.prompt
             case .timesAsked:
                 let times1 = item1.stats?.timesAsked ?? 0
                 let times2 = item2.stats?.timesAsked ?? 0
@@ -265,11 +254,10 @@ struct CountriesTab: View {
         VStack(spacing: Theme.Spacing.sm) {
             // Filters Card
             VStack(spacing: Theme.Spacing.md) {
-                // Continent Filter
-                Picker("Continent", selection: $selectedContinent.animation(Theme.Animation.smooth)) {
-                    Text("🌎 All Continents").tag(nil as Continent?)
-                    ForEach(Continent.allCases) { continent in
-                        Text(getEmoji(for: continent) + " " + continent.rawValue).tag(continent as Continent?)
+                Picker("Region", selection: $selectedCategory.animation(Theme.Animation.smooth)) {
+                    Text("\(quizType.categoryEmoji(nil)) \(quizType.allCategoriesLabel)").tag(nil as String?)
+                    ForEach(quizType.categories, id: \.self) { category in
+                        Text("\(quizType.categoryEmoji(category)) \(category)").tag(category as String?)
                     }
                 }
                 .pickerStyle(.menu)
@@ -286,7 +274,7 @@ struct CountriesTab: View {
                 HStack {
                     Image(systemName: "magnifyingglass")
                         .foregroundStyle(Theme.Colors.textSecondary)
-                    TextField("Search countries or capitals", text: $searchText)
+                    TextField("Search \(quizType.itemsLabel.lowercased()) or capitals", text: $searchText)
                         .autocorrectionDisabled()
                     if !searchText.isEmpty {
                         Button {
@@ -307,8 +295,8 @@ struct CountriesTab: View {
             .padding(.top, Theme.Spacing.sm)
             
             List {
-                ForEach(sortedCountries, id: \.country.id) { item in
-                    ModernCountryStatsRow(country: item.country, stats: item.stats)
+                ForEach(sortedItems, id: \.item.id) { entry in
+                    ItemStatsRow(item: entry.item, stats: entry.stats)
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
                 }
@@ -317,32 +305,22 @@ struct CountriesTab: View {
         }
     }
     
-    private func getEmoji(for continent: Continent) -> String {
-        switch continent {
-        case .africa: return "🌍"
-        case .asia: return "🌏"
-        case .europe: return "🇪🇺"
-        case .northAmerica: return "🌎"
-        case .southAmerica: return "🗺️"
-        case .oceania: return "🏝️"
-        }
-    }
 }
 
-struct ModernCountryStatsRow: View {
-    let country: Country
+struct ItemStatsRow: View {
+    let item: QuizItem
     let stats: ItemStats?
     
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             HStack {
                 VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-                    Text(country.name)
+                    Text(item.prompt)
                         .font(Theme.Typography.headline)
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
                     
-                    Text(country.capital)
+                    Text(item.answer)
                         .font(Theme.Typography.subheadline)
                         .foregroundStyle(Theme.Colors.textSecondary)
                         .lineLimit(1)
@@ -439,7 +417,7 @@ struct HistoryTab: View {
             } else {
                 List {
                     ForEach(quizHistory.reversed()) { entry in
-                        ModernHistoryRow(entry: entry)
+                        ModernHistoryRow(entry: entry, quizType: quizType)
                             .listRowBackground(Color.clear)
                             .listRowSeparator(.hidden)
                     }
@@ -452,6 +430,7 @@ struct HistoryTab: View {
 
 struct ModernHistoryRow: View {
     let entry: QuizHistoryEntry
+    let quizType: QuizType
     
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.md) {
@@ -466,8 +445,8 @@ struct ModernHistoryRow: View {
                 
                 Spacer()
                 
-                if let continent = entry.continent {
-                    Text(getContinentEmoji(for: continent))
+                if let category = entry.category {
+                    Text(quizType.categoryEmoji(category))
                         .font(.title2)
                 }
             }
@@ -502,16 +481,6 @@ struct ModernHistoryRow: View {
         .padding(.vertical, Theme.Spacing.xs)
     }
     
-    private func getContinentEmoji(for continent: Continent) -> String {
-        switch continent {
-        case .africa: return "🌍"
-        case .asia: return "🌏"
-        case .europe: return "🇪🇺"
-        case .northAmerica: return "🌎"
-        case .southAmerica: return "🗺️"
-        case .oceania: return "🏝️"
-        }
-    }
     
     private func formatDuration(_ duration: TimeInterval) -> String {
         let minutes = Int(duration) / 60

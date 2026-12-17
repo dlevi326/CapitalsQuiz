@@ -9,24 +9,19 @@ import Foundation
 
 struct QuizQuestion: Identifiable {
     let id = UUID()
-    let country: Country
-    let correctAnswer: String
+    let item: QuizItem
     let options: [String]
     let questionFormat: String
-    
-    init(country: Country, wrongAnswers: [String], questionFormat: String = "What is the capital of") {
-        self.country = country
-        self.correctAnswer = country.capital
+
+    var correctAnswer: String { item.answer }
+
+    init(item: QuizItem, wrongAnswers: [String], questionFormat: String) {
+        self.item = item
         self.questionFormat = questionFormat
-        
-        // Shuffle correct answer with wrong answers
-        var allOptions = wrongAnswers
-        allOptions.append(country.capital)
-        self.options = allOptions.shuffled()
+        self.options = (wrongAnswers + [item.answer]).shuffled()
     }
-    
+
     var questionText: String {
-        "\(questionFormat) \(country.name)?"
+        "\(questionFormat) \(item.prompt)?"
     }
 }
-

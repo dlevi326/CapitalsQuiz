@@ -181,7 +181,7 @@ struct ResultView: View {
                                 endPoint: .trailing
                             ),
                             title: "Streak",
-                            value: "\(statsManager.currentStreak)",
+                            value: "\(statsManager.stats[quizManager.quizType]?.currentStreak ?? 0)",
                             delay: 0.4
                         )
                     }
@@ -196,7 +196,7 @@ struct ResultView: View {
                             }
                             Task {
                                 try? await Task.sleep(for: .seconds(0.1))
-                                quizManager.startQuiz(questionCount: session.totalQuestions, continent: session.continent)
+                                quizManager.startQuiz(questionCount: session.totalQuestions, category: session.categoryFilter)
                             }
                         } label: {
                             HStack {
